@@ -22,6 +22,12 @@ jobs:
         run: |
           echo 'bf57bea97092cf010f6bcc8143c861743d03c9d3ddbd9c5f578f9f400c5771a6  Still_OS_Android_Source.zip' | sha256sum -c -
           unzip -q Still_OS_Android_Source.zip
+          python3 - <<'PY'
+          from pathlib import Path
+          p=Path('StillOS/app/src/main/AndroidManifest.xml')
+          s=p.read_text().replace('xmlns:android="http://schemas.android.com/apk/res/android"','xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"').replace('<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />','<!-- Usage Access is granted explicitly by the user in Android Settings. -->\n    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />')
+          p.write_text(s)
+          PY
       - name: Set up Android SDK command-line tools
         uses: android-actions/setup-android@v3
         with:
@@ -66,6 +72,7 @@ jobs:
       matrix:
         api: [31, 35]
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
           name: Still-OS-Android-APK
@@ -90,10 +97,7 @@ jobs:
             adb shell am start -W -n com.stillos.launcher/.MainActivity
             sleep 4
             adb shell pidof com.stillos.launcher
-            adb shell uiautomator dump /sdcard/stillos.xml
-            adb pull /sdcard/stillos.xml home.xml
-            adb shell screencap -p /sdcard/stillos.png
-            adb pull /sdcard/stillos.png home.png
+            python3 device_smoke.py
             adb logcat -d -s AndroidRuntime:E > runtime.log
             if grep -q 'Process: com.stillos.launcher' runtime.log; then cat runtime.log; exit 1; fi
       - uses: actions/upload-artifact@v4
@@ -101,6 +105,7 @@ jobs:
         with:
           name: Still-OS-smoke-api-${{ matrix.api }}
           path: |
+            evidence/
             home.xml
             home.png
             runtime.log
