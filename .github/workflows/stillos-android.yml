@@ -1,4 +1,4 @@
-name: Still OS v2 native build
+name: Still OS v3 launcher build and QA
 on:
   push:
     branches: [stillos-build-20261209]
@@ -21,31 +21,34 @@ jobs:
       - run: |
           unzip -q Still_OS_Android_Source.zip
           python3 upgrade_v2.py
+          python3 upgrade_v3.py
           bash build_sdk.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v2-APK
+          name: Still-OS-v3-APK
           path: StillOS/dist/
           if-no-files-found: error
+      - name: Package source
+        run: |
+          cd StillOS
+          zip -qr ../Still-OS-v3-source.zip app tests build.gradle settings.gradle gradle.properties README.md BUILD_PROMPT.md
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v2-source
-          path: |
-            StillOS/app/
-            StillOS/tests/
-            StillOS/build.gradle
-            StillOS/settings.gradle
-            StillOS/gradle.properties
-            upgrade_v2.py
-            build_sdk.sh
+          name: Still-OS-v3-source
+          path: Still-OS-v3-source.zip
   smoke:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 16
+    timeout-minutes: 18
+    strategy:
+      fail-fast: false
+      matrix:
+        api: [31,35]
     steps:
+      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Still-OS-v2-APK
+          name: Still-OS-v3-APK
           path: dist
       - uses: android-actions/setup-android@v3
         with:
@@ -57,26 +60,16 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: 31
+          api-level: ${{ matrix.api }}
           arch: x86_64
           target: google_apis
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install -r dist/Still-OS-v0.2.0.apk
-            adb shell am start -W -n com.stillos.launcher/.MainActivity
-            sleep 3
-            adb shell pidof com.stillos.launcher
-            adb shell uiautomator dump /sdcard/still.xml
-            adb pull /sdcard/still.xml welcome.xml
-            adb exec-out screencap -p > welcome.png
-            adb logcat -d -s AndroidRuntime:E > runtime.log
-            if grep -q 'Process: com.stillos.launcher' runtime.log; then cat runtime.log; exit 1; fi
+            adb install -r dist/Still-OS-v0.3.0.apk
+            python3 smoke_v3.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Still-OS-v2-smoke
-          path: |
-            welcome.xml
-            welcome.png
-            runtime.log
+          name: Still-OS-v3-QA-api-${{ matrix.api }}
+          path: evidence/
