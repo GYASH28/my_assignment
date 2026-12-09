@@ -58,7 +58,7 @@ def answer_typed(value):
  adb('shell','input','keyevent','66')
  time.sleep(1.2)
 def install_fixtures():
- for name,package in [('youtube','com.google.android.youtube'),('instagram','com.instagram.android')]:
+ for name,package in [('youtube','com.google.android.youtube.tv'),('instagram','com.instagram.lite')]:
   existing=adb('shell','pm','list','packages',package)
   if 'package:'+package in existing.splitlines():raise AssertionError('Test fixture package already installed: '+package)
   print(adb('install','--no-incremental','-t','qa-fixtures/'+name+'.apk'),flush=True)
@@ -79,7 +79,7 @@ def challenge_flow():
  adb('shell','input','keyevent','KEYCODE_HOME');time.sleep(1.5);check('Navigate to Apps')
  # A real grant must have been persisted for the intended package.
  prefs=ET.fromstring(adb('shell','run-as',pkg,'cat','shared_prefs/still.xml'))
- assert prefs.find("string[@name='grantPkg']").text=='com.google.android.youtube'
+ assert prefs.find("string[@name='grantPkg']").text=='com.google.android.youtube.tv'
  assert int(prefs.find("long[@name='grantEnd']").get('value'))>int(float(adb('shell','cat','/proc/uptime').split()[0])*1000)
  print('PASS: wrong answer rejection, ten correct answers, app launch, timed package grant',flush=True)
  node=next(n for n in ui().iter('node') if (n.get('text') or '').startswith('Access ends in '))

@@ -3,7 +3,7 @@ set -euo pipefail
 BT="$ANDROID_HOME/build-tools/35.0.0"
 JAR="$ANDROID_HOME/platforms/android-35/android.jar"
 mkdir -p qa-fixtures
-for spec in 'com.google.android.youtube:QA YouTube:youtube' 'com.instagram.android:QA Instagram:instagram'; do
+for spec in 'com.google.android.youtube.tv:QA YouTube:youtube' 'com.instagram.lite:QA Instagram:instagram'; do
   IFS=: read -r pkg label id <<< "$spec"
   work="$(mktemp -d)"
   mkdir -p "$work/classes" "$work/dex"
