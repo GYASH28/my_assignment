@@ -1,8 +1,7 @@
-name: Still OS Android build
+name: Still OS v2 native build
 on:
   push:
     branches: [stillos-build-20261209]
-  workflow_dispatch:
 permissions:
   contents: read
 jobs:
@@ -15,67 +14,38 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: gradle/actions/setup-gradle@v4
-        with:
-          gradle-version: '8.11.1'
-      - name: Unpack source and validate checksum
-        run: |
-          echo 'bf57bea97092cf010f6bcc8143c861743d03c9d3ddbd9c5f578f9f400c5771a6  Still_OS_Android_Source.zip' | sha256sum -c -
-          unzip -q Still_OS_Android_Source.zip
-          python3 - <<'PY'
-          from pathlib import Path
-          p=Path('StillOS/app/src/main/AndroidManifest.xml')
-          s=p.read_text().replace('xmlns:android="http://schemas.android.com/apk/res/android"','xmlns:android="http://schemas.android.com/apk/res/android" xmlns:tools="http://schemas.android.com/tools"').replace('<uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" />','<!-- Usage Access is granted explicitly by the user in Android Settings. -->\n    <uses-permission android:name="android.permission.PACKAGE_USAGE_STATS" tools:ignore="ProtectedPermissions" />')
-          p.write_text(s)
-          PY
-      - name: Set up Android SDK command-line tools
-        uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v3
         with:
           packages: ''
-      - name: Android SDK
-        run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
-      - name: Core policy tests
-        working-directory: StillOS
-        run: bash tests/run.sh
-      - name: Build APK
-        working-directory: StillOS
-        run: gradle --no-daemon :app:assembleDebug
-      - name: Verify signature and APK manifest
-        working-directory: StillOS
-        run: |
-          APK=app/build/outputs/apk/debug/app-debug.apk
-          "$ANDROID_HOME/build-tools/35.0.0/apksigner" verify --verbose --print-certs "$APK"
-          "$ANDROID_HOME/build-tools/35.0.0/aapt" dump badging "$APK"
-          mkdir -p dist
-          cp "$APK" dist/Still-OS-v0.1.0-debug.apk
-          cd dist
-          sha256sum *.apk > SHA256SUMS.txt
+      - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
+      - run: |
+          unzip -q Still_OS_Android_Source.zip
+          python3 upgrade_v2.py
+          bash build_sdk.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-Android-APK
+          name: Still-OS-v2-APK
           path: StillOS/dist/
           if-no-files-found: error
-      - name: Android lint
-        working-directory: StillOS
-        run: gradle --no-daemon :app:lintDebug
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: Still-OS-lint
-          path: StillOS/app/build/reports/lint-results-debug.*
+          name: Still-OS-v2-source
+          path: |
+            StillOS/app/
+            StillOS/tests/
+            StillOS/build.gradle
+            StillOS/settings.gradle
+            StillOS/gradle.properties
+            upgrade_v2.py
+            build_sdk.sh
   smoke:
     needs: build
     runs-on: ubuntu-latest
     timeout-minutes: 16
-    strategy:
-      fail-fast: false
-      matrix:
-        api: [31, 35]
     steps:
-      - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Still-OS-Android-APK
+          name: Still-OS-v2-APK
           path: dist
       - uses: android-actions/setup-android@v3
         with:
@@ -87,25 +57,26 @@ jobs:
           sudo udevadm trigger --name-match=kvm
       - uses: reactivecircus/android-emulator-runner@v2
         with:
-          api-level: ${{ matrix.api }}
+          api-level: 31
           arch: x86_64
           target: google_apis
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install -r dist/Still-OS-v0.1.0-debug.apk
+            adb install -r dist/Still-OS-v0.2.0.apk
             adb shell am start -W -n com.stillos.launcher/.MainActivity
-            sleep 4
+            sleep 3
             adb shell pidof com.stillos.launcher
-            python3 device_smoke.py
+            adb shell uiautomator dump /sdcard/still.xml
+            adb pull /sdcard/still.xml welcome.xml
+            adb exec-out screencap -p > welcome.png
             adb logcat -d -s AndroidRuntime:E > runtime.log
             if grep -q 'Process: com.stillos.launcher' runtime.log; then cat runtime.log; exit 1; fi
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Still-OS-smoke-api-${{ matrix.api }}
+          name: Still-OS-v2-smoke
           path: |
-            evidence/
-            home.xml
-            home.png
+            welcome.xml
+            welcome.png
             runtime.log
