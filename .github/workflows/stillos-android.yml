@@ -1,4 +1,4 @@
-name: Still OS v3 launcher build and QA
+name: Still OS v4 launcher build and QA
 on:
   push:
     branches: [stillos-build-20261209]
@@ -14,7 +14,7 @@ jobs:
         with:
           distribution: temurin
           java-version: '17'
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: ''
       - run: sdkmanager 'platforms;android-35' 'build-tools;35.0.0' 'platform-tools'
@@ -22,20 +22,21 @@ jobs:
           unzip -q Still_OS_Android_Source.zip
           python3 upgrade_v2.py
           python3 upgrade_v3.py
+          python3 upgrade_v4.py
           bash build_sdk.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v3-APK
+          name: Still-OS-v4-APK
           path: StillOS/dist/
           if-no-files-found: error
       - name: Package source
         run: |
           cd StillOS
-          zip -qr ../Still-OS-v3-source.zip app tests build.gradle settings.gradle gradle.properties README.md BUILD_PROMPT.md
+          zip -qr ../Still-OS-v4-source.zip app tests build.gradle settings.gradle gradle.properties README.md BUILD_PROMPT.md
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v3-source
-          path: Still-OS-v3-source.zip
+          name: Still-OS-v4-source
+          path: Still-OS-v4-source.zip
   smoke:
     needs: build
     runs-on: ubuntu-latest
@@ -48,9 +49,9 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Still-OS-v3-APK
+          name: Still-OS-v4-APK
           path: dist
-      - uses: android-actions/setup-android@v3
+      - uses: android-actions/setup-android@v4
         with:
           packages: ''
       - name: Enable KVM
@@ -66,10 +67,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install -r dist/Still-OS-v0.3.0.apk
-            python3 smoke_v3.py
+            adb install -r dist/Still-OS-v0.4.0.apk
+            python3 smoke_v4.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Still-OS-v3-QA-api-${{ matrix.api }}
+          name: Still-OS-v4-QA-api-${{ matrix.api }}
           path: evidence/
