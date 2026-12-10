@@ -1,4 +1,4 @@
-name: Still OS v9 launcher build and QA
+name: Still OS v10 launcher build and QA
 on:
   push:
     branches: [stillos-build-20261209]
@@ -28,29 +28,30 @@ jobs:
           python3 upgrade_v7.py
           python3 upgrade_v8.py
           python3 upgrade_v9.py
+          python3 upgrade_v10.py
           bash build_sdk.sh
           bash build_fixtures.sh
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v9-APK
+          name: Still-OS-v10-APK
           path: StillOS/dist/
           if-no-files-found: error
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v9-test-fixtures
+          name: Still-OS-v10-test-fixtures
           path: qa-fixtures/
       - name: Package source
         run: |
           cd StillOS
-          zip -qr ../Still-OS-v9-source.zip app tests build.gradle settings.gradle gradle.properties README.md BUILD_PROMPT.md
+          zip -qr ../Still-OS-v10-source.zip app tests build.gradle settings.gradle gradle.properties README.md BUILD_PROMPT.md
       - uses: actions/upload-artifact@v4
         with:
-          name: Still-OS-v9-source
-          path: Still-OS-v9-source.zip
+          name: Still-OS-v10-source
+          path: Still-OS-v10-source.zip
   smoke:
     needs: build
     runs-on: ubuntu-latest
-    timeout-minutes: 18
+    timeout-minutes: 25
     strategy:
       fail-fast: false
       matrix:
@@ -59,14 +60,14 @@ jobs:
       - uses: actions/checkout@v4
       - uses: actions/download-artifact@v4
         with:
-          name: Still-OS-v9-APK
+          name: Still-OS-v10-APK
           path: dist
       - uses: android-actions/setup-android@v4
         with:
           packages: ''
       - uses: actions/download-artifact@v4
         with:
-          name: Still-OS-v9-test-fixtures
+          name: Still-OS-v10-test-fixtures
           path: qa-fixtures
       - name: Enable KVM
         run: |
@@ -81,10 +82,10 @@ jobs:
           profile: pixel_6
           disable-animations: true
           script: |
-            adb install --no-incremental -r dist/Still-OS-v0.9.0.apk
-            python3 smoke_v9.py
+            adb install --no-incremental -r dist/Still-OS-v1.0.0.apk
+            python3 smoke_v10.py
       - uses: actions/upload-artifact@v4
         if: always()
         with:
-          name: Still-OS-v9-QA-api-${{ matrix.api }}
+          name: Still-OS-v10-QA-api-${{ matrix.api }}
           path: evidence/
